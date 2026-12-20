@@ -144,14 +144,14 @@ inline std::string buildDecoratePrompt(int width, int budget, int sec, int secCo
 
 } // namespace ai
 
-class AIPopup : public geode::Popup<> {
+class AIPopup : public geode::Popup {
 protected:
     TextInput* m_input = nullptr;
     Slider* m_slider = nullptr;
     CCLabelBMFont* m_status = nullptr;
     CCLabelBMFont* m_detailLabel = nullptr;
     CCMenuItemSpriteExtra* m_buildBtn = nullptr;
-    EventListener<web::WebTask> m_listener;
+    async::TaskHolder<web::WebResponse> m_listener;
 
     // build state
     bool m_running = false;
@@ -173,7 +173,8 @@ protected:
     static int detailFromSlider(float v) { return 10 + (int)std::round(v * v * 1990.f); }
     static float sliderFromDetail(int d) { return std::sqrt(std::max(0.f, (d - 10) / 1990.f)); }
 
-    bool setup() override {
+    bool init() {
+        if (!Popup::init(400.f, 250.f)) return false;
         this->setTitle("AI Level Builder");
 
         auto size = m_mainLayer->getContentSize();
@@ -419,14 +420,10 @@ protected:
         }
         req.bodyJSON(body);
 
-        m_listener.bind([this, sec, anthropic](web::WebTask::Event* e) {
-            if (e->isCancelled()) { finish("Request cancelled."); return; }
-            auto res = e->getValue();
-            if (!res) return;
-
-            auto json = res->json();
-            if (!res->ok()) {
-                std::string msg = fmt::format("HTTP {}", res->code());
+        m_listener.spawn(req.post(url), [this, sec, anthropic](web::WebResponse res) {
+            auto json = res.json();
+            if (!res.ok()) {
+                std::string msg = fmt::format("HTTP {}", res.code());
                 if (json.isOk()) {
                     auto err = (*json)["error"]["message"].asString();
                     if (err.isOk()) msg += ": " + *err;
@@ -447,7 +444,6 @@ protected:
             if (sec + 1 < m_sections) runSection(sec + 1);
             else completeBuild();
         });
-        m_listener.setFilter(req.post(url));
     }
 
     int placeFromText(std::string const& text, int sec) {
@@ -518,7 +514,7 @@ protected:
 public:
     static AIPopup* create() {
         auto ret = new AIPopup();
-        if (ret->initAnchored(400.f, 250.f)) {
+        if (ret->init()) {
             ret->autorelease();
             return ret;
         }

@@ -11,10 +11,6 @@ add_library(${PROJECT_NAME} SHARED src/main.cpp)
 if (NOT DEFINED ENV{GEODE_SDK})
     message(FATAL_ERROR "Unable to find Geode SDK! Please define GEODE_SDK environment variable.")
 endif()
-
-# Work around clang rejecting fmt's compile-time format string checks
-add_compile_definitions(FMT_USE_CONSTEVAL=0)
-
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
 setup_geode_mod(${PROJECT_NAME})
